@@ -138,7 +138,9 @@ public partial class OverlayWindow
                         AnnotationEffectVisualUpdater.UpdateEffectVisual(visual, _viewModel.EditorCore.SourceImage);
                     }
 
-                    _annotationCanvas.Children.Insert(0, visual);
+                    // Below the shape being drawn and the text box, in drawing order: a later
+                    // annotation is drawn over an earlier one.
+                    _annotationCanvas.Children.Insert(_persistedAnnotationVisuals.Count, visual);
                     _persistedAnnotationVisuals.Add(visual);
                 }
             }

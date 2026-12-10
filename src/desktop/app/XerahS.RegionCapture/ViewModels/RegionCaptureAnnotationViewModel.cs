@@ -1640,6 +1640,11 @@ public partial class RegionCaptureAnnotationViewModel : ObservableObject, IAnnot
         ShadowOpacity = _options.ShadowOpacity;
         ShadowOffsetX = _options.ShadowOffsetX;
         ShadowOffsetY = _options.ShadowOffsetY;
+
+        // EditorCore gives new shapes its own border color and width. ApplyStrokeColor and
+        // ApplyStrokeWidth do not run while tool options load, so pass the loaded values on here.
+        _editorCore.StrokeColor = SelectedColor;
+        _editorCore.StrokeWidth = StrokeWidth;
     }
 
     private void LoadSelectedAnnotationOptions(Annotation annotation)

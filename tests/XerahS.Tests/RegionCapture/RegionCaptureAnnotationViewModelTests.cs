@@ -135,6 +135,37 @@ public class RegionCaptureAnnotationViewModelTests
     }
 
     [Test]
+    public void LoadedToolOptions_AreUsedFor_NewShapeBorders()
+    {
+        var options = new ImageEditorOptions
+        {
+            BorderColor = Colors.Blue,
+            Thickness = 7,
+            TextBorderColor = Colors.Lime,
+            TextThickness = 3
+        };
+
+        var viewModel = new RegionCaptureAnnotationViewModel
+        {
+            ActiveTool = EditorTool.Rectangle
+        };
+        viewModel.LoadOptions(options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.EditorCore.StrokeColor, Is.EqualTo("#FF0000FF"));
+            Assert.That(viewModel.EditorCore.StrokeWidth, Is.EqualTo(7));
+        });
+
+        viewModel.ActiveTool = EditorTool.Text;
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.EditorCore.StrokeColor, Is.EqualTo("#FF00FF00"));
+            Assert.That(viewModel.EditorCore.StrokeWidth, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
     public void SelectTool_ChangingSelectedEffectStrength_RegeneratesEffectBitmap()
     {
         var viewModel = new RegionCaptureAnnotationViewModel

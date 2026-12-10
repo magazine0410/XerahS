@@ -32,6 +32,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using ShareX.ImageEditor.Core.Annotations;
+using ShareX.ImageEditor.Hosting;
 using ShareX.ImageEditor.Presentation.Controls;
 using ShareX.ImageEditor.Presentation.Emoji;
 using ShareX.ImageEditor.Presentation.ViewModels;
@@ -481,6 +482,77 @@ public class RegionCaptureBehaviorTests
             RunJobs();
             ClickAndDoubleClickInside("reopened");
             Assert.That(completion.Task.IsCompleted, Is.False);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public void NewShapes_UseTheSavedBorderColor_AndLaterShapesAreDrawnOnTop()
+    {
+        var (window, completion) = Open(new RegionCaptureOptions
+        {
+            EditorOptions = new ImageEditorOptions { BorderColor = Colors.Blue, Thickness = 6 }
+        });
+        try
+        {
+            var vm = (RegionCaptureAnnotationViewModel)window.DataContext!;
+            vm.SelectToolCommand.Execute(EditorTool.Rectangle);
+            vm.FillColor = "#FFFF0000";
+            Drag(window, Start, End);
+            RunJobs();
+            // The second rectangle starts outside the first, so the press draws instead of grabbing it.
+            vm.FillColor = "#FF00FF00";
+            Drag(window, new Point(450, 420), new Point(200, 280));
+            RunJobs();
+
+            var first = vm.EditorCore.Annotations[0];
+            Assert.That(first.StrokeColor, Is.EqualTo("#FF0000FF"));
+            Assert.That(first.StrokeWidth, Is.EqualTo(6));
+
+            PressKey(window, Key.Enter);
+            using var layer = completion.Task.Result!.Value.AnnotationLayer!;
+            Assert.That(layer.GetPixel(100, 280), Is.EqualTo(SKColors.Blue), "border of the first rectangle");
+            Assert.That(layer.GetPixel(250, 320), Is.EqualTo(SKColors.Lime), "where the second rectangle covers the first");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public void TextWrittenOnAFilledRectangle_IsDrawnOverIt()
+    {
+        var (window, completion) = Open();
+        try
+        {
+            LetFocusRetriesFinish();
+            var vm = (RegionCaptureAnnotationViewModel)window.DataContext!;
+            var canvas = window.FindControl<Canvas>("AnnotationCanvas")!;
+            vm.SelectToolCommand.Execute(EditorTool.Rectangle);
+            vm.FillColor = "#FFFF0000";
+            Drag(window, Start, End);
+            RunJobs();
+
+            vm.SelectToolCommand.Execute(EditorTool.Text);
+            vm.TextColor = "#FF00FF00";
+            Drag(window, new Point(120, 220), new Point(280, 300));
+            RunJobs();
+            canvas.Children.OfType<TextBox>().Single().Text = "WWWW";
+            PressKey(window, Key.Enter);
+            RunJobs();
+            Assert.That(vm.EditorCore.Annotations, Has.Count.EqualTo(2));
+
+            PressKey(window, Key.Enter);
+            using var layer = completion.Task.Result!.Value.AnnotationLayer!;
+            int textPixels = 0;
+            for (int x = 110; x < 290; x++)
+            {
+                for (int y = 210; y < 350; y++)
+                {
+                    var pixel = layer.GetPixel(x, y);
+                    if (pixel.Green > 200 && pixel.Red < 100)
+                        textPixels++;
+                }
+            }
+            Assert.That(textPixels, Is.GreaterThan(0), "text pixels over the rectangle's fill");
         }
         finally { window.Close(); }
     }
